@@ -1,0 +1,2 @@
+# kreato-quotes
+Quote calculator
