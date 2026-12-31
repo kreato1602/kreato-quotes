@@ -2,12 +2,18 @@
   "version": 1,
   "currency": "INR",
   "teamPay": {
-    "static": 500,
-    "bulk": 350,
-    "carousel": 800,
+    "post": {
+      "static": 500,
+      "motion": 500
+    },
+    "carousel": {
+      "static": 800,
+      "motion": 1200
+    },
     "reel": 550,
     "prep": 100
   },
+  "costBasis": "worst",
   "photography": {
     "mode": "piece",
     "perPiece": 1100,
@@ -17,11 +23,26 @@
   },
   "directionMonthly": 8000,
   "tools": [
-    { "name": "ChatGPT Plus", "cost": 2000 },
-    { "name": "Claude Max", "cost": 8500 },
-    { "name": "Canva", "cost": 500 },
-    { "name": "Google Workspace", "cost": 150 },
-    { "name": "SIM + domain", "cost": 400 }
+    {
+      "name": "ChatGPT Plus",
+      "cost": 2000
+    },
+    {
+      "name": "Claude Max",
+      "cost": 8500
+    },
+    {
+      "name": "Canva",
+      "cost": 500
+    },
+    {
+      "name": "Google Workspace",
+      "cost": 150
+    },
+    {
+      "name": "SIM + domain",
+      "cost": 400
+    }
   ],
   "plannedPiecesPerMonth": 40,
   "commissionRate": 0.1,
@@ -30,12 +51,25 @@
   "roundTo": 500,
   "suggestedMultiplier": 1.35,
   "maxMultiplier": 1.6,
-  "terms": [3, 6, 12],
+  "terms": [
+    3,
+    6,
+    12
+  ],
   "minTerm": 3,
   "upfront": {
-    "3": { "bonusPieces": 1, "discount": 0 },
-    "6": { "bonusPieces": 0, "discount": 0.05 },
-    "12": { "bonusPieces": 0, "discount": 0.08 }
+    "3": {
+      "bonusPieces": 1,
+      "discount": 0
+    },
+    "6": {
+      "bonusPieces": 0,
+      "discount": 0.05
+    },
+    "12": {
+      "bonusPieces": 0,
+      "discount": 0.08
+    }
   },
   "capacity": {
     "people": 4,

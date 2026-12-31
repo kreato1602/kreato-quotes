@@ -137,8 +137,10 @@
     /* ---------- Rates editor ---------- */
     var META = {
       teamPay: 'Team pay per piece',
-      'teamPay.static': 'Static post', 'teamPay.bulk': 'Bulk / template post', 'teamPay.carousel': 'Carousel',
+      'teamPay.post.static': 'Post, static', 'teamPay.post.motion': 'Post, motion',
+      'teamPay.carousel.static': 'Carousel, static', 'teamPay.carousel.motion': 'Carousel, motion',
       'teamPay.reel': 'Reel', 'teamPay.prep': 'Photo prep',
+      costBasis: { label: 'Cost formats at', options: [['worst', 'Higher of static / motion (safe)'], ['static', 'Static rate (risky)']] },
       'photography.mode': { label: 'Billing mode', options: [['piece', 'Per piece'], ['session', 'Per session (hours)']] },
       'photography.perPiece': 'Per piece', 'photography.perHour': 'Per hour',
       'photography.hoursPerSession': { label: 'Hours per session', unit: 'h' },
@@ -265,7 +267,12 @@
       function group(title) { var g = el('div', { class: 'group' }); g.appendChild(el('h3', {}, title)); root.appendChild(g); return g; }
 
       var g = group('Team pay per piece');
-      Object.keys(rates.teamPay).forEach(function (k) { fieldRow(['teamPay', k], g); });
+      ['post', 'carousel'].forEach(function (k) {
+        if (typeof rates.teamPay[k] !== 'object' || rates.teamPay[k] === null) rates.teamPay[k] = { static: Number(rates.teamPay[k]) || 0, motion: Number(rates.teamPay[k]) || 0 };
+        fieldRow(['teamPay', k, 'static'], g); fieldRow(['teamPay', k, 'motion'], g);
+      });
+      fieldRow(['teamPay', 'reel'], g); fieldRow(['teamPay', 'prep'], g);
+      fieldRow(['costBasis'], g);
 
       g = group('Photography');
       ['mode', 'perPiece', 'perHour', 'hoursPerSession', 'piecesPerSession'].forEach(function (k) { fieldRow(['photography', k], g); });

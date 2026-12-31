@@ -10,7 +10,14 @@
   var DEFAULT_RATES = {
     version: 1,
     currency: 'INR',
-    teamPay: { static: 500, bulk: 350, carousel: 800, reel: 550, prep: 100 },
+    teamPay: {
+      post: { static: 500, motion: 500 },
+      carousel: { static: 800, motion: 1200 },
+      reel: 550,
+      prep: 100
+    },
+    // 'worst' = cost each format at the higher of its static/motion pay (client price is the same for both)
+    costBasis: 'worst',
     photography: { mode: 'piece', perPiece: 1100, perHour: 1100, hoursPerSession: 2, piecesPerSession: 6 },
     directionMonthly: 8000,
     tools: [
@@ -51,9 +58,8 @@
   ];
 
   var DELIVERABLES = [
-    ['static', 'Static posts'],
-    ['bulk', 'Bulk / template posts'],
-    ['carousel', 'Carousels'],
+    ['post', 'Posts (static or motion)'],
+    ['carousel', 'Carousels (static or motion)'],
     ['reel', 'Reels'],
     ['photo', 'Photography pieces'],
     ['prep', 'Photo prep pieces']
@@ -118,18 +124,24 @@
     var tp = r.teamPay || {};
     var q = function (k) { return toCount(inp[k]); };
 
+    var basis = r.costBasis === 'static' ? 'static' : 'worst';
+    var payOf = function (v) {
+      if (!isObj(v)) return { rate: toNum(v), note: '' };
+      var st = toNum(v.static), mo = toNum(v.motion);
+      if (basis === 'static') return { rate: st, note: 'static rate' };
+      return { rate: Math.max(st, mo), note: mo >= st ? 'motion rate' : 'static rate' };
+    };
     var lines = [
-      ['static', 'Static posts', tp.static],
-      ['bulk', 'Bulk / template posts', tp.bulk],
+      ['post', 'Posts', tp.post],
       ['carousel', 'Carousels', tp.carousel],
       ['reel', 'Reels', tp.reel],
       ['prep', 'Photo prep', tp.prep]
     ].map(function (x) {
-      var qty = q(x[0]), rate = toNum(x[2]);
-      return { key: x[0], label: x[1], qty: qty, rate: rate, amount: qty * rate };
+      var qty = q(x[0]), pay = payOf(x[2]);
+      return { key: x[0], label: x[1], qty: qty, rate: pay.rate, note: pay.note, amount: qty * pay.rate };
     });
     var teamCost = lines.reduce(function (s, l) { return s + l.amount; }, 0);
-    var pieces = q('static') + q('bulk') + q('carousel') + q('reel');
+    var pieces = q('post') + q('carousel') + q('reel');
 
     // Photography
     var ph = r.photography || {};
@@ -180,7 +192,7 @@
 
     // Terms
     var perPieceValue = pieces > 0 ? price / pieces : 0;
-    var bonusCostPerPiece = toNum(tp.static) + toolPerPiece;
+    var bonusCostPerPiece = payOf(tp.post).rate + toolPerPiece;
     var terms = termList(r).map(function (t) {
       var deal = (r.upfront || {})[String(t)] || {};
       var d = toNum(deal.discount);
@@ -259,8 +271,7 @@
   function buildSummary(inp, res) {
     var parts = [];
     var add = function (n, one, many) { if (n > 0) parts.push(n + ' ' + (n === 1 ? one : many)); };
-    add(toCount(inp.static), 'static post', 'static posts');
-    add(toCount(inp.bulk), 'template post', 'template posts');
+    add(toCount(inp.post), 'post', 'posts');
     add(toCount(inp.carousel), 'carousel', 'carousels');
     add(toCount(inp.reel), 'reel', 'reels');
     add(toCount(inp.photo), 'photography piece', 'photography pieces');
@@ -322,7 +333,7 @@
       '<label class="field"><span>Handled by</span><input name="handledBy" type="text" list="kz-team" placeholder="Your name"><datalist id="kz-team"></datalist></label></div>' +
       '</section>' +
       '<section class="card"><h2 class="sec-title"><span class="n">02</span>Every month</h2>' +
-      '<div class="steppers">' + steppers + '</div><p class="hint" data-out="photoHint"></p></section>' +
+      '<div class="steppers">' + steppers + '</div><p class="hint">Static and motion are priced the same for the client.</p><p class="hint" data-out="photoHint"></p></section>' +
       '<section class="card"><h2 class="sec-title"><span class="n">03</span>Term</h2>' +
       '<div class="seg" data-terms role="radiogroup" aria-label="Term"></div>' +
       '<label class="switch"><input type="checkbox" name="upfront"><span class="track"></span><span>Paid upfront</span></label>' +
@@ -447,7 +458,7 @@
 
     function renderBreakdown(res) {
       var rows = res.lines.filter(function (l) { return l.qty > 0; }).map(function (l) {
-        return '<tr><td>' + l.label + '</td><td>' + l.qty + ' × ' + inr(l.rate) + '</td><td>' + inr(l.amount) + '</td></tr>';
+        return '<tr><td>' + l.label + '</td><td>' + l.qty + ' × ' + inr(l.rate) + (l.note ? ' (' + l.note + ')' : '') + '</td><td>' + inr(l.amount) + '</td></tr>';
       }).join('') || '<tr><td colspan="3" class="muted">No deliverables yet</td></tr>';
       var t = res.term;
       var marginLow = res.margin < res.minMargin;
@@ -468,7 +479,7 @@
           '<table class="bd"><tbody>' +
           '<tr><td>Client pays</td><td></td><td>' + inr(t.paid) + '</td></tr>' +
           '<tr><td>Costs</td><td>' + t.months + ' × ' + inr(res.costs) + (t.bonusCost ? ' + bonus' : '') + '</td><td>−' + inr(t.termCosts) + '</td></tr>' +
-          (t.bonusCost ? '<tr><td>Bonus pieces</td><td>' + t.bonusPieces + ' × static + tools</td><td>' + inr(t.bonusCost) + '</td></tr>' : '') +
+          (t.bonusCost ? '<tr><td>Bonus pieces</td><td>' + t.bonusPieces + ' × post + tools</td><td>' + inr(t.bonusCost) + '</td></tr>' : '') +
           '<tr><td>Commission</td><td></td><td>−' + inr(t.termCommission) + '</td></tr>' +
           '<tr class="total"><td>Term profit</td><td></td><td>' + inr(t.termProfit) + '</td></tr>' +
           '<tr class="' + (t.termMargin < res.minMargin ? 'bad' : '') + '"><td>Term margin</td><td></td><td>' + pct(t.termMargin) + '</td></tr>' +
@@ -541,7 +552,7 @@
         if (x.quoted < x.floor && !confirm('This price is below the floor. Save it anyway?')) return;
         var payload = {
           timestamp: new Date().toISOString(), company: i.company, category: i.category, handledBy: i.handledBy,
-          posts: toCount(i.static), bulkPosts: toCount(i.bulk), carousels: toCount(i.carousel), reels: toCount(i.reel),
+          posts: toCount(i.post), bulkPosts: '', carousels: toCount(i.carousel), reels: toCount(i.reel),
           photoPieces: toCount(i.photo), prep: toCount(i.prep),
           term: x.term ? x.term.months : '', upfront: i.upfront ? 'Yes' : 'No',
           floor: x.floor, suggested: x.suggested, quoted: x.quoted, commission: Math.round(x.commission), status: 'sent'
