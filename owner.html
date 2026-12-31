@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <!-- Lock screen (cosmetic only: rates.json is public on GitHub Pages) -->
@@ -77,7 +77,7 @@
     </section>
   </div>
 
-  <script src="calc.js?v=2"></script>
+  <script src="calc.js?v=3"></script>
   <script>
   (async function () {
     'use strict';
@@ -141,18 +141,18 @@
       'teamPay.carousel.static': 'Carousel, static', 'teamPay.carousel.motion': 'Carousel, motion',
       'teamPay.reel': 'Reel', 'teamPay.prep': 'Photo prep',
       costBasis: { label: 'Cost formats at', options: [['worst', 'Higher of static / motion (safe)'], ['static', 'Static rate (risky)']] },
-      'photography.mode': { label: 'Billing mode', options: [['piece', 'Per piece'], ['session', 'Per session (hours)']] },
-      'photography.perPiece': 'Per piece', 'photography.perHour': 'Per hour',
-      'photography.hoursPerSession': { label: 'Hours per session', unit: 'h' },
-      'photography.piecesPerSession': { label: 'Pieces per session', unit: '' },
+      'clientRates.post': 'Post (static or motion)', 'clientRates.carousel': 'Carousel (static or motion)',
+      'clientRates.reel': 'Reel', 'clientRates.script': 'Script / copy', 'clientRates.prep': 'Photo prep, per piece',
+      'clientRates.shoot': 'Photo shoot, each', 'clientRates.planning': 'Strategy & planning, monthly',
+      'clientRates.planningFounding': 'Strategy & planning, founding rate',
+      'photography.perHour': 'Photographer, per hour',
+      'photography.hoursPerSession': { label: 'Hours per shoot', unit: 'h' },
       directionMonthly: 'Creative direction (owner time), monthly',
       plannedPiecesPerMonth: { label: 'Planned pieces per month (tool cost split)', unit: '' },
       commissionRate: { label: 'Sales commission', pct: true },
-      minMargin: { label: 'Minimum margin (after direction)', pct: true },
+      minMargin: { label: 'Target margin (after direction)', pct: true },
       minMonthly: 'Minimum monthly price',
-      roundTo: 'Round floor up to nearest',
-      suggestedMultiplier: { label: 'Suggested = floor ×', unit: '×', step: 0.05 },
-      maxMultiplier: { label: 'Suggested max = floor ×', unit: '×', step: 0.05 },
+
       terms: { label: 'Terms offered (months, comma separated)', list: 'number' },
       minTerm: { label: 'Minimum term', unit: 'mo' },
       bonusPieces: { label: 'Bonus pieces', unit: '' },
@@ -266,7 +266,10 @@
       var root = $('editor'); root.innerHTML = '';
       function group(title) { var g = el('div', { class: 'group' }); g.appendChild(el('h3', {}, title)); root.appendChild(g); return g; }
 
-      var g = group('Team pay per piece');
+      var g = group('Client rate card');
+      ['post', 'carousel', 'reel', 'script', 'prep', 'shoot', 'planning', 'planningFounding'].forEach(function (k) { fieldRow(['clientRates', k], g); });
+
+      g = group('Team pay per piece');
       ['post', 'carousel'].forEach(function (k) {
         if (typeof rates.teamPay[k] !== 'object' || rates.teamPay[k] === null) rates.teamPay[k] = { static: Number(rates.teamPay[k]) || 0, motion: Number(rates.teamPay[k]) || 0 };
         fieldRow(['teamPay', k, 'static'], g); fieldRow(['teamPay', k, 'motion'], g);
@@ -274,8 +277,8 @@
       fieldRow(['teamPay', 'reel'], g); fieldRow(['teamPay', 'prep'], g);
       fieldRow(['costBasis'], g);
 
-      g = group('Photography');
-      ['mode', 'perPiece', 'perHour', 'hoursPerSession', 'piecesPerSession'].forEach(function (k) { fieldRow(['photography', k], g); });
+      g = group('Photo shoot cost');
+      ['perHour', 'hoursPerSession'].forEach(function (k) { fieldRow(['photography', k], g); });
 
       g = group('Direction and tools');
       fieldRow(['directionMonthly'], g);
@@ -283,7 +286,7 @@
       toolsEditor(g);
 
       g = group('Pricing rules');
-      ['commissionRate', 'minMargin', 'minMonthly', 'roundTo', 'suggestedMultiplier', 'maxMultiplier'].forEach(function (k) { fieldRow([k], g); });
+      ['commissionRate', 'minMargin', 'minMonthly'].forEach(function (k) { fieldRow([k], g); });
 
       g = group('Terms and upfront offers');
       fieldRow(['terms'], g); fieldRow(['minTerm'], g);

@@ -1,6 +1,16 @@
 {
-  "version": 1,
+  "version": 2,
   "currency": "INR",
+  "clientRates": {
+    "post": 1500,
+    "carousel": 2500,
+    "reel": 3000,
+    "script": 750,
+    "prep": 200,
+    "shoot": 4000,
+    "planning": 8000,
+    "planningFounding": 5000
+  },
   "teamPay": {
     "post": {
       "static": 500,
@@ -15,11 +25,8 @@
   },
   "costBasis": "worst",
   "photography": {
-    "mode": "piece",
-    "perPiece": 1100,
     "perHour": 1100,
-    "hoursPerSession": 2,
-    "piecesPerSession": 6
+    "hoursPerSession": 2
   },
   "directionMonthly": 8000,
   "tools": [
@@ -48,9 +55,6 @@
   "commissionRate": 0.1,
   "minMonthly": 20000,
   "minMargin": 0.3,
-  "roundTo": 500,
-  "suggestedMultiplier": 1.35,
-  "maxMultiplier": 1.6,
   "terms": [
     3,
     6,

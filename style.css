@@ -80,6 +80,9 @@ input[type=number] { -moz-appearance: textfield; }
   padding: 8px 8px 8px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
 }
 .stepper-label { font-size: 15px; }
+.stepper-label small { display: block; font-size: 12px; color: var(--muted); }
+.steppers[hidden] { display: none; }
+.summary { margin-bottom: 6px; }
 .stepper-ctl { display: flex; align-items: center; }
 .step {
   width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--ink); background: transparent;
