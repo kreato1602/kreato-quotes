@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Krëato · Owner</title>
+  <meta name="theme-color" content="#1E1A1A">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="manifest-owner.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Krëato Owner">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Lock screen (cosmetic only: rates.json is public on GitHub Pages) -->
+  <section class="lock" id="lock" hidden>
+    <form id="lockForm">
+      <div class="brand">Krëato</div>
+      <h1><span class="serif">owner</span> view</h1>
+      <p>Enter the owner passphrase.</p>
+      <label class="field"><span>Passphrase</span><input id="pass" type="password" autocomplete="current-password"></label>
+      <button class="btn" type="submit">Open</button>
+      <p class="pub-status err" id="lockMsg"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand">Krëato</div>
+      <div class="top-right">
+        <span class="badge" id="draftBadge" hidden>Unpublished changes</span>
+        <span class="brand-sub">owner</span>
+      </div>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="on" data-tab="calcPanel">Calculator</button>
+      <button type="button" data-tab="ratesPanel">Rates</button>
+      <button type="button" data-tab="pubPanel">Publish</button>
+      <button type="button" id="lockBtn">Lock</button>
+    </nav>
+
+    <section class="panel" id="calcPanel"><div id="calc"></div></section>
+
+    <section class="panel pad" id="ratesPanel" hidden>
+      <p class="note">Changes apply to the calculator on this device straight away. The sales team sees them only after you press <b>Publish rates</b>.</p>
+      <div class="btn-row">
+        <button type="button" class="btn dark" data-go="pubPanel">Go to publish</button>
+        <button type="button" class="btn line" id="exportBtn">Export JSON</button>
+        <label class="btn line" style="cursor:pointer">Import JSON<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+        <button type="button" class="btn line" id="discardBtn">Discard changes</button>
+      </div>
+      <div class="editor" id="editor"></div>
+    </section>
+
+    <section class="panel pad" id="pubPanel" hidden>
+      <div class="group" style="max-width:640px">
+        <h3>Publish rates to GitHub</h3>
+        <p class="note">Saved only in this browser. Use a fine-grained token limited to this one repository with <b>Contents: Read and write</b>. See SETUP.md.</p>
+        <label class="field"><span>GitHub owner (user or organisation)</span><input id="ghOwner" type="text" autocapitalize="off" spellcheck="false"></label>
+        <label class="field"><span>Repository</span><input id="ghRepo" type="text" autocapitalize="off" spellcheck="false" placeholder="kreato-quotes"></label>
+        <label class="field"><span>Branch</span><input id="ghBranch" type="text" autocapitalize="off" spellcheck="false" placeholder="main"></label>
+        <label class="field"><span>Fine-grained token</span><input id="ghToken" type="password" autocomplete="off" spellcheck="false"></label>
+        <div class="btn-row">
+          <button type="button" class="btn line" id="ghSave">Save settings</button>
+          <button type="button" class="btn line" id="ghForget">Forget token</button>
+          <button type="button" class="btn dark" id="publishBtn">Publish rates</button>
+        </div>
+        <p class="pub-status" id="pubStatus"></p>
+      </div>
+    </section>
+  </div>
+
+  <script src="calc.js"></script>
+  <script>
+  (async function () {
+    'use strict';
+    var K = window.Kreato;
+    var $ = function (id) { return document.getElementById(id); };
+    var DRAFT_KEY = 'kz-rates-draft', GH_KEY = 'kz-gh', UNLOCK_KEY = 'kz-owner';
+
+    var loaded = await K.loadRates();
+    var published = loaded.rates;
+    var rates = K.clone(published);
+    try {
+      var d = localStorage.getItem(DRAFT_KEY);
+      if (d) rates = K.mergeRates(JSON.parse(d));
+    } catch (e) { /* ignore broken draft */ }
+
+    /* ---------- Lock ---------- */
+    var calc = null;
+    function openApp() {
+      $('lock').hidden = true; $('app').hidden = false;
+      if (!calc) start();
+    }
+    if (sessionStorage.getItem(UNLOCK_KEY) === '1') openApp();
+    else { $('lock').hidden = false; $('pass').focus(); }
+
+    $('lockForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var h = await K.sha256($('pass').value);
+      if (h === null || h === published.ownerPassHash) {
+        sessionStorage.setItem(UNLOCK_KEY, '1'); openApp();
+      } else {
+        $('lockMsg').textContent = 'That passphrase is not right.';
+      }
+    });
+    $('lockBtn').addEventListener('click', function () { sessionStorage.removeItem(UNLOCK_KEY); location.reload(); });
+
+    /* ---------- Tabs ---------- */
+    function showTab(id) {
+      ['calcPanel', 'ratesPanel', 'pubPanel'].forEach(function (p) { $(p).hidden = p !== id; });
+      document.querySelectorAll('.tabs [data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === id); });
+      if (id === 'calcPanel' && calc) calc.refresh();
+      window.scrollTo(0, 0);
+    }
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tab],[data-go]');
+      if (b) showTab(b.dataset.tab || b.dataset.go);
+    });
+
+    /* ---------- Draft handling ---------- */
+    function isDirty() { return JSON.stringify(rates) !== JSON.stringify(published); }
+    function ratesChanged() {
+      if (isDirty()) localStorage.setItem(DRAFT_KEY, JSON.stringify(rates));
+      else localStorage.removeItem(DRAFT_KEY);
+      $('draftBadge').hidden = !isDirty();
+      if (calc) calc.refresh();
+    }
+
+    /* ---------- Rates editor ---------- */
+    var META = {
+      teamPay: 'Team pay per piece',
+      'teamPay.static': 'Static post', 'teamPay.bulk': 'Bulk / template post', 'teamPay.carousel': 'Carousel',
+      'teamPay.reel': 'Reel', 'teamPay.prep': 'Photo prep',
+      'photography.mode': { label: 'Billing mode', options: [['piece', 'Per piece'], ['session', 'Per session (hours)']] },
+      'photography.perPiece': 'Per piece', 'photography.perHour': 'Per hour',
+      'photography.hoursPerSession': { label: 'Hours per session', unit: 'h' },
+      'photography.piecesPerSession': { label: 'Pieces per session', unit: '' },
+      directionMonthly: 'Creative direction (owner time), monthly',
+      plannedPiecesPerMonth: { label: 'Planned pieces per month (tool cost split)', unit: '' },
+      commissionRate: { label: 'Sales commission', pct: true },
+      minMargin: { label: 'Minimum margin (after direction)', pct: true },
+      minMonthly: 'Minimum monthly price',
+      roundTo: 'Round floor up to nearest',
+      suggestedMultiplier: { label: 'Suggested = floor ×', unit: '×', step: 0.05 },
+      maxMultiplier: { label: 'Suggested max = floor ×', unit: '×', step: 0.05 },
+      terms: { label: 'Terms offered (months, comma separated)', list: 'number' },
+      minTerm: { label: 'Minimum term', unit: 'mo' },
+      bonusPieces: { label: 'Bonus pieces', unit: '' },
+      discount: { label: 'Discount', pct: true },
+      'capacity.people': { label: 'People', unit: '' },
+      'capacity.piecesPerPerson': { label: 'Pieces per person per month', unit: '' },
+      'capacity.committedPieces': { label: 'Already committed pieces', unit: '' },
+      categories: { label: 'Categories (comma separated)', list: 'text' },
+      salesTeam: { label: 'Sales team names (comma separated)', list: 'text' },
+      sheetUrl: { label: 'Google Sheet web-app URL (ends in /exec)', text: true }
+    };
+    function meta(path) {
+      var m = META[path.join('.')] || META[path[path.length - 1]] || path[path.length - 1];
+      return typeof m === 'string' ? { label: m, unit: '₹' } : Object.assign({ unit: '₹' }, m);
+    }
+    function getAt(path) { return path.reduce(function (o, k) { return o == null ? o : o[k]; }, rates); }
+    function setAt(path, val) {
+      var o = rates;
+      for (var i = 0; i < path.length - 1; i++) { if (o[path[i]] == null) o[path[i]] = {}; o = o[path[i]]; }
+      o[path[path.length - 1]] = val;
+      ratesChanged();
+    }
+    function el(tag, attrs, html) {
+      var e = document.createElement(tag);
+      Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+      if (html != null) e.innerHTML = html;
+      return e;
+    }
+    function fieldRow(path, parent) {
+      var m = meta(path), v = getAt(path);
+      var id = 'f_' + path.join('_');
+      var row = el('div', { class: 'ef' + (m.list || m.text ? ' wide' : '') });
+      row.appendChild(el('label', { for: id }, K.esc(m.label)));
+      var input;
+      if (m.options) {
+        input = el('select', { id: id });
+        input.innerHTML = m.options.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+        input.value = v;
+        input.addEventListener('change', function () { setAt(path, input.value); });
+        row.appendChild(input);
+      } else if (m.list) {
+        input = el('input', { id: id, type: 'text' });
+        input.value = (v || []).join(', ');
+        input.addEventListener('change', function () {
+          var arr = input.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          if (m.list === 'number') arr = arr.map(Number).filter(function (n) { return n > 0; });
+          setAt(path, arr);
+        });
+        row.appendChild(input);
+      } else if (m.text) {
+        input = el('input', { id: id, type: 'url', spellcheck: 'false', autocapitalize: 'off' });
+        input.value = v || '';
+        input.addEventListener('change', function () { setAt(path, input.value.trim()); });
+        row.appendChild(input);
+      } else {
+        var wrap = el('div', { class: 'unit', 'data-unit': m.pct ? '%' : m.unit });
+        input = el('input', { id: id, type: 'number', inputmode: 'decimal', step: m.step || (m.pct ? 0.5 : 'any'), min: 0 });
+        input.value = m.pct ? Math.round(Number(v) * 10000) / 100 : v;
+        input.addEventListener('input', function () {
+          var n = Number(input.value);
+          if (!isFinite(n)) return;
+          setAt(path, m.pct ? n / 100 : n);
+        });
+        wrap.appendChild(input); row.appendChild(wrap);
+      }
+      parent.appendChild(row);
+    }
+    function toolsEditor(parent) {
+      var box = el('div');
+      function draw() {
+        box.innerHTML = '';
+        (rates.tools || []).forEach(function (t, i) {
+          var row = el('div', { class: 'tool-row' });
+          var n = el('input', { type: 'text', 'aria-label': 'Tool name' }); n.value = t.name || '';
+          var c = el('input', { type: 'number', inputmode: 'decimal', min: 0, 'aria-label': 'Monthly cost' }); c.value = t.cost;
+          var x = el('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remove' }, '×');
+          n.addEventListener('change', function () { rates.tools[i].name = n.value; ratesChanged(); });
+          c.addEventListener('input', function () { rates.tools[i].cost = Number(c.value) || 0; ratesChanged(); total(); });
+          x.addEventListener('click', function () { rates.tools.splice(i, 1); ratesChanged(); draw(); });
+          row.appendChild(n); row.appendChild(c); row.appendChild(x); box.appendChild(row);
+        });
+        var tot = el('p', { class: 'tool-total' }); box.appendChild(tot);
+        var add = el('button', { type: 'button', class: 'btn line small' }, '+ Add tool');
+        add.addEventListener('click', function () { rates.tools = rates.tools || []; rates.tools.push({ name: '', cost: 0 }); ratesChanged(); draw(); });
+        box.appendChild(add);
+        total();
+      }
+      function total() {
+        var t = (rates.tools || []).reduce(function (s, x) { return s + (Number(x.cost) || 0); }, 0);
+        var per = t / Math.max(1, Number(rates.plannedPiecesPerMonth) || 1);
+        var p = box.querySelector('.tool-total');
+        if (p) p.textContent = 'Total ' + K.inr(t) + ' a month, about ' + K.inr(per) + ' per piece';
+      }
+      parent.appendChild(el('h4', {}, 'Monthly tools (₹)'));
+      parent.appendChild(box);
+      draw();
+    }
+    function passEditor(parent) {
+      var row = el('div', { class: 'ef wide' });
+      row.appendChild(el('label', { for: 'newPass' }, 'New owner passphrase (leave blank to keep)'));
+      var i = el('input', { id: 'newPass', type: 'password', autocomplete: 'new-password' });
+      i.addEventListener('change', async function () {
+        if (!i.value) return;
+        var h = await K.sha256(i.value);
+        if (h) { setAt(['ownerPassHash'], h); i.value = ''; i.placeholder = 'Set. Publish to apply.'; }
+      });
+      row.appendChild(i); parent.appendChild(row);
+    }
+
+    function buildEditor() {
+      var root = $('editor'); root.innerHTML = '';
+      function group(title) { var g = el('div', { class: 'group' }); g.appendChild(el('h3', {}, title)); root.appendChild(g); return g; }
+
+      var g = group('Team pay per piece');
+      Object.keys(rates.teamPay).forEach(function (k) { fieldRow(['teamPay', k], g); });
+
+      g = group('Photography');
+      ['mode', 'perPiece', 'perHour', 'hoursPerSession', 'piecesPerSession'].forEach(function (k) { fieldRow(['photography', k], g); });
+
+      g = group('Direction and tools');
+      fieldRow(['directionMonthly'], g);
+      fieldRow(['plannedPiecesPerMonth'], g);
+      toolsEditor(g);
+
+      g = group('Pricing rules');
+      ['commissionRate', 'minMargin', 'minMonthly', 'roundTo', 'suggestedMultiplier', 'maxMultiplier'].forEach(function (k) { fieldRow([k], g); });
+
+      g = group('Terms and upfront offers');
+      fieldRow(['terms'], g); fieldRow(['minTerm'], g);
+      K.termList(rates).forEach(function (t) {
+        if (!rates.upfront[String(t)]) rates.upfront[String(t)] = { bonusPieces: 0, discount: 0 };
+        g.appendChild(el('h4', {}, t + ' months, paid upfront'));
+        fieldRow(['upfront', String(t), 'bonusPieces'], g);
+        fieldRow(['upfront', String(t), 'discount'], g);
+      });
+
+      g = group('Capacity');
+      ['people', 'piecesPerPerson', 'committedPieces'].forEach(function (k) { fieldRow(['capacity', k], g); });
+
+      g = group('Lists, sheet and access');
+      fieldRow(['categories'], g); fieldRow(['salesTeam'], g); fieldRow(['sheetUrl'], g);
+      passEditor(g);
+    }
+    // Terms list changes need the upfront rows redrawn.
+    $('editor').addEventListener('change', function (e) { if (e.target.id === 'f_terms' || e.target.id === 'f_minTerm') buildEditor(); });
+
+    $('discardBtn').addEventListener('click', function () {
+      if (!confirm('Throw away unpublished changes and go back to the live rates?')) return;
+      rates = K.clone(published); ratesChanged(); buildEditor();
+    });
+    $('exportBtn').addEventListener('click', function () {
+      var blob = new Blob([JSON.stringify(rates, null, 2) + '\n'], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'rates.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+    $('importFile').addEventListener('change', function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        try { rates = K.mergeRates(JSON.parse(rd.result)); ratesChanged(); buildEditor(); alert('Rates imported. Publish to make them live.'); }
+        catch (err) { alert('That file is not valid rates JSON.'); }
+        e.target.value = '';
+      };
+      rd.readAsText(f);
+    });
+
+    /* ---------- Publish to GitHub ---------- */
+    function gh() { try { return JSON.parse(localStorage.getItem(GH_KEY) || '{}'); } catch (e) { return {}; } }
+    function fillGh() {
+      var s = gh();
+      $('ghOwner').value = s.owner || ''; $('ghRepo').value = s.repo || ''; $('ghBranch').value = s.branch || 'main'; $('ghToken').value = s.token || '';
+    }
+    function saveGh() {
+      var s = { owner: $('ghOwner').value.trim(), repo: $('ghRepo').value.trim(), branch: $('ghBranch').value.trim() || 'main', token: $('ghToken').value.trim() };
+      localStorage.setItem(GH_KEY, JSON.stringify(s));
+      return s;
+    }
+    function pubStatus(msg, kind) { var p = $('pubStatus'); p.textContent = msg; p.className = 'pub-status ' + (kind || ''); }
+    $('ghSave').addEventListener('click', function () { saveGh(); pubStatus('Settings saved in this browser.', 'ok'); });
+    $('ghForget').addEventListener('click', function () { var s = gh(); delete s.token; localStorage.setItem(GH_KEY, JSON.stringify(s)); $('ghToken').value = ''; pubStatus('Token removed from this browser.', 'ok'); });
+
+    function b64(str) {
+      var bytes = new TextEncoder().encode(str), bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+    async function ghError(res) {
+      var msg = ''; try { msg = (await res.json()).message || ''; } catch (e) { /* ignore */ }
+      if (res.status === 401) return 'GitHub rejected the token (expired or mistyped). Make a new one.';
+      if (res.status === 403) return 'The token cannot write to this repository. Give it Contents: Read and write. ' + msg;
+      if (res.status === 404) return 'Repository or branch not found, or the token has no access to it. Check owner, repo and branch.';
+      if (res.status === 409 || res.status === 422) return 'GitHub reported a conflict. Press Publish again. ' + msg;
+      return 'GitHub error ' + res.status + '. ' + msg;
+    }
+    $('publishBtn').addEventListener('click', async function () {
+      var s = saveGh();
+      if (!s.owner || !s.repo || !s.token) { pubStatus('Fill in owner, repository and token first.', 'err'); return; }
+      if (!confirm('Publish these rates to ' + s.owner + '/' + s.repo + ' (' + s.branch + ')? The sales view updates within a few minutes.')) return;
+      var btn = this; btn.disabled = true; pubStatus('Publishing…');
+      var api = 'https://api.github.com/repos/' + encodeURIComponent(s.owner) + '/' + encodeURIComponent(s.repo) + '/contents/rates.json';
+      var headers = { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + s.token, 'X-GitHub-Api-Version': '2022-11-28' };
+      try {
+        var sha;
+        var g = await fetch(api + '?ref=' + encodeURIComponent(s.branch) + '&t=' + Date.now(), { headers: headers, cache: 'no-store' });
+        if (g.status === 200) sha = (await g.json()).sha;
+        else if (g.status !== 404) throw new Error(await ghError(g));
+        var body = {
+          message: 'Update rates ' + new Date().toISOString().slice(0, 16).replace('T', ' '),
+          content: b64(JSON.stringify(rates, null, 2) + '\n'),
+          branch: s.branch
+        };
+        if (sha) body.sha = sha;
+        var p = await fetch(api, { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify(body) });
+        if (!p.ok) throw new Error(await ghError(p));
+        published = K.clone(rates); ratesChanged();
+        pubStatus('Published. GitHub Pages usually refreshes in 1 to 10 minutes.', 'ok');
+      } catch (err) {
+        pubStatus(err.message || String(err), 'err');
+      } finally { btn.disabled = false; }
+    });
+
+    /* ---------- Start ---------- */
+    function start() {
+      calc = K.mountCalculator($('calc'), { owner: true, getRates: function () { return rates; }, source: loaded.source });
+      buildEditor(); fillGh(); ratesChanged();
+      if (loaded.source !== 'file') calc.setSource('Rates: built-in defaults (rates.json could not be loaded). Publishing will create rates.json.');
+    }
+  })();
+  </script>
+</body>
+</html>

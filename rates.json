@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "currency": "INR",
+  "teamPay": {
+    "static": 500,
+    "bulk": 350,
+    "carousel": 800,
+    "reel": 550,
+    "prep": 100
+  },
+  "photography": {
+    "mode": "piece",
+    "perPiece": 1100,
+    "perHour": 1100,
+    "hoursPerSession": 2,
+    "piecesPerSession": 6
+  },
+  "directionMonthly": 8000,
+  "tools": [
+    { "name": "ChatGPT Plus", "cost": 2000 },
+    { "name": "Claude Max", "cost": 8500 },
+    { "name": "Canva", "cost": 500 },
+    { "name": "Google Workspace", "cost": 150 },
+    { "name": "SIM + domain", "cost": 400 }
+  ],
+  "plannedPiecesPerMonth": 40,
+  "commissionRate": 0.1,
+  "minMonthly": 20000,
+  "minMargin": 0.3,
+  "roundTo": 500,
+  "suggestedMultiplier": 1.35,
+  "maxMultiplier": 1.6,
+  "terms": [3, 6, 12],
+  "minTerm": 3,
+  "upfront": {
+    "3": { "bonusPieces": 1, "discount": 0 },
+    "6": { "bonusPieces": 0, "discount": 0.05 },
+    "12": { "bonusPieces": 0, "discount": 0.08 }
+  },
+  "capacity": {
+    "people": 4,
+    "piecesPerPerson": 5,
+    "committedPieces": 0
+  },
+  "categories": [
+    "Food & beverage",
+    "Fashion & apparel",
+    "Beauty & wellness",
+    "Hospitality",
+    "Real estate",
+    "Retail / D2C",
+    "Education",
+    "Healthcare",
+    "Tech / SaaS",
+    "Other"
+  ],
+  "salesTeam": [],
+  "sheetUrl": "",
+  "ownerPassHash": "a0e99aa73e669907423dceb54fe8e0d3d26db4f7106697e322d44b1b1638fbee"
+}
